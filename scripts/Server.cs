@@ -348,7 +348,7 @@ public partial class Server : Node
             int runeIdx = (int)rune.GetMeta("rune_idx", -1);
             var clientNodeRuneEffect = GetParent().GetNodeOrNull<Node>("Client");
 
-            // 2. Senin oluşturduğun runeMap'e sor: "Bu sayı ne anlama geliyor?"
+        // 2. Senin oluşturduğun runeMap'e sor: "Bu sayı ne anlama geliyor?"
             if (runeMap.TryGetValue(runeIdx, out string runeTypeString))
             {
                 // Rune türü health, lighting, trap, water, banana veya dice olabilir.
@@ -428,6 +428,11 @@ public partial class Server : Node
                         break;
 
                     case "water":
+                        if (ball is PoolBall floatingBall && floatingBall.BallAbility is DefenseAbility { FloatOnWater: true })
+                        {
+                            GD.Print($"[WATER] {ball.Name} floats over the water effect.");
+                            break;
+                        }
                         ball.LinearDamp = 3.0f;
                         GetTree().CreateTimer(2.0f).Timeout += () => {
                             if (IsInstanceValid(ball)) ball.LinearDamp = 0.1f;
@@ -514,12 +519,20 @@ public partial class Server : Node
 
         // Client’tan gelen health/damage yerine API’den gelen değerleri set ediyoruz
         ball.SetMeta("health", serverHealth);
+        ball.SetMeta("max_health", serverHealth);
         ball.SetMeta("damage", serverDamage);
 
         if (ball is PoolBall poolBall)
         {
             poolBall.SetAbility(abilityJsonString);
             poolBall.TeamId = teamId;
+            ball.SetMeta("stored_impact", 0f);
+            if (poolBall.BallAbility is PhysicsAbility physicsStats)
+            {
+                if (physicsStats.WeightMultiplier > 0f) ball.Mass *= physicsStats.WeightMultiplier;
+                if (physicsStats.GravityMultiplier > 0f) ball.GravityScale *= physicsStats.GravityMultiplier;
+                if (physicsStats.SpeedMultiplier > 0f) force *= physicsStats.SpeedMultiplier;
+            }
 
             // SPAWN SIRASINDAN DEFENSE ABILITY'NI UYGULA
             if (poolBall.BallAbility is DefenseAbility defenseAbility && !defenseAbility.ActivateOnStop)
@@ -662,6 +675,8 @@ public partial class Server : Node
                     AbilityLogger.Log(attacker, "DamageAbility", "TRIGGERED",
                         $"AOE Radius: {damageAbility.AreaOfEffect}, Damage: {damageAbility.Value}");
                     var targetsInAOE = GetBallsInArea(attacker.GlobalPosition, damageAbility.AreaOfEffect);
+                    if (!targetsInAOE.Contains(defender))
+                        targetsInAOE.Add(defender);
                     int affectedEnemyCount = 0;
                     foreach (var target in targetsInAOE)
                     {
@@ -710,14 +725,27 @@ public partial class Server : Node
             }
         }
 
+        if (ballB.IsQueuedForDeletion() || (ballB.HasMeta("health") && (int)ballB.GetMeta("health") <= 0)) return;
+
         // 2. Takım Kontrolü (Dost Ateşi Kapalı)
         int teamA = (int)ballA.GetMeta("team_id");
         int teamB = (int)ballB.GetMeta("team_id");
         if (teamA == teamB) return;
+        // Cotton Wad cushions the physical knockback from normal contact.
+        if (ballB is PoolBall cottonBall && cottonBall.BallAbility is DefenseAbility { SoftImpact: true })
+        {
+            ballB.LinearVelocity *= 0.5f;
+            ballB.AngularVelocity *= 0.5f;
+        }
 
         // 3. Hasar Uygulama
         int damageValue = (int)ballA.GetMeta("damage");
         int targetHealth = (int)ballB.GetMeta("health");
+        if (ballB is PoolBall impactReceiver && impactReceiver.BallAbility is PhysicsAbility { StoreImpact: true })
+        {
+            float stored = ballB.HasMeta("stored_impact") ? (float)ballB.GetMeta("stored_impact") : 0f;
+            ballB.SetMeta("stored_impact", stored + ballA.LinearVelocity.Length());
+        }
 
         // Invulnerable kontrolü (Tek seferlik koruma - ilk darbeyi emer)
         if (ballB.HasMeta("invulnerable") && (int)ballB.GetMeta("invulnerable") > 0)
@@ -729,18 +757,29 @@ public partial class Server : Node
             return;
         }
 
+        if (ballB is PoolBall defensiveBall && defensiveBall.BallAbility is DefenseAbility defensiveAbility)
+        {
+            int adjusted = defensiveAbility.ModifyIncomingDamage(damageValue);
+            if (adjusted == 0)
+            {
+                GD.Print($"[DEFENSE] {ballB.Name} blocked or thresholded the hit.");
+                return;
+            }
+            damageValue = adjusted;
+        }
+
         if (ballB.HasMeta("bounce_override") && (int)ballB.GetMeta("bounce_override") == 1)
         {
             damageValue = (int)Math.Ceiling(damageValue * 0.5f);
             ballB.SetMeta("bounce_override", 0);
             GD.Print($"[HIT] {ballA.Name} vurdu -> {ballB.Name} soft impact sayesinde hasar yarılandı: {damageValue}");
         }
-
         // Light Beam gibi Pierce yeteneği normal vuruş hasarını kalkanın üzerinden geçirir.
         // Invulnerable kontrolü yukarıda kaldığı için bu koruma hâlâ hasarı engeller.
         bool piercesShield = ballA is PoolBall piercingBall &&
             piercingBall.BallAbility is DamageAbility piercingDamageAbility &&
-            piercingDamageAbility.Pierce && !piercingDamageAbility.ActivateOnStop;
+            piercingDamageAbility.Pierce && !piercingDamageAbility.ActivateOnStop ||
+            (ballA is PoolBall counterAttacker && ballB is PoolBall counterDefender && CounterRules.HasEffect(counterAttacker, counterDefender, "ignore_shield"));
 
         // Shield kontrolü (Pierce aktifken atlanır)
         if (!piercesShield && ballB.HasMeta("shield") && (int)ballB.GetMeta("shield") > 0)
@@ -767,6 +806,17 @@ public partial class Server : Node
 
         targetHealth -= damageValue;
         ballB.SetMeta("health", targetHealth);
+
+        // Normal collision damage also triggers SQL-defined lifesteal.
+        if (ballA is PoolBall lifestealAttacker && lifestealAttacker.BallAbility is DamageAbility lifestealAbility && lifestealAbility.Lifesteal > 0)
+        {
+            int attackerHealth = (int)ballA.GetMeta("health");
+            int attackerMaxHealth = ballA.HasMeta("max_health") ? (int)ballA.GetMeta("max_health") : attackerHealth + lifestealAbility.Lifesteal;
+            int healedHealth = Math.Min(attackerMaxHealth, attackerHealth + lifestealAbility.Lifesteal);
+            ballA.SetMeta("health", healedHealth);
+            int attackerShield = ballA.HasMeta("shield") ? (int)ballA.GetMeta("shield") : 0;
+            GetParent().GetNodeOrNull<Node>("Client")?.Rpc("SyncBallStatsWithShield", ballA.Name, healedHealth, attackerShield);
+        }
 
         if (piercesShield && ballA is PoolBall piercingAttacker)
         {

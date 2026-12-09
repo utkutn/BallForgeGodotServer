@@ -43,8 +43,10 @@ public static class AbilityFactory
         bool pierce = GetBool(root, "pierce");
         bool onStop = GetBool(root, "on_stop");
         string effect = GetString(root, "effect");
+        if (duration <= 0 && string.Equals(effect, "burn", StringComparison.OrdinalIgnoreCase))
+            duration = 2;
 
-        return new DamageAbility(value, aoe, duration, pierce, onStop, effect);
+        return new DamageAbility(value, aoe, duration, pierce, onStop, effect, GetFloat(root, "execute"), GetInt(root, "lifesteal"));
     }
 
     private static DefenseAbility CreateDefenseAbility(JsonElement root)
@@ -53,8 +55,14 @@ public static class AbilityFactory
         bool invulnerable = GetBool(root, "invulnerable");
         float reflect = GetFloat(root, "reflect");
         bool onStop = GetBool(root, "on_stop");
+        bool block = GetBool(root, "block");
+        int threshold = GetInt(root, "threshold");
+        int reduction = GetInt(root, "reduction");
+        bool sturdy = GetBool(root, "sturdy");
+        bool floatOnWater = GetBool(root, "float");
+        bool softImpact = GetBool(root, "soft_impact");
 
-        return new DefenseAbility(shield, invulnerable, reflect, onStop);
+        return new DefenseAbility(shield, invulnerable, reflect, onStop, block, threshold, reduction, sturdy, floatOnWater, softImpact);
     }
 
     private static PhysicsAbility CreatePhysicsAbility(JsonElement root)
@@ -65,8 +73,14 @@ public static class AbilityFactory
         float pushResist = GetFloat(root, "push_resist");
         bool softImpact = GetBool(root, "soft_impact");
         bool onStop = GetBool(root, "on_stop");
+        float speed = GetFloat(root, "speed", 1f);
+        float weight = GetFloat(root, "weight", 1f);
+        float gravity = GetFloat(root, "gravity", 1f);
+        float pullRadius = GetFloat(root, "pull_radius");
+        bool storeImpact = GetBool(root, "store_impact");
+        float releaseMultiplier = GetFloat(root, "release_multiplier", 1f);
 
-        return new PhysicsAbility(push, pull, bounce, pushResist, softImpact, onStop);
+        return new PhysicsAbility(push, pull, bounce, pushResist, softImpact, onStop, speed, weight, gravity, pullRadius, storeImpact, releaseMultiplier, GetFloat(root, "aoe"));
     }
 
     private static string GetString(JsonElement element, string propertyName, string defaultValue = "")

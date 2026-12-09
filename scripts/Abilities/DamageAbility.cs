@@ -12,8 +12,10 @@ public sealed class DamageAbility : IBallAbility
     public int Duration { get; }
     public bool Pierce { get; }
     public string Effect { get; }
+    public float ExecuteThreshold { get; }
+    public int Lifesteal { get; }
 
-    public DamageAbility(int value, int aoe, int duration, bool pierce, bool activateOnStop, string effect = "")
+    public DamageAbility(int value, int aoe, int duration, bool pierce, bool activateOnStop, string effect = "", float executeThreshold = 0f, int lifesteal = 0)
     {
         Value = value;
         AreaOfEffect = aoe;
@@ -21,13 +23,30 @@ public sealed class DamageAbility : IBallAbility
         Pierce = pierce;
         ActivateOnStop = activateOnStop;
         Effect = effect ?? string.Empty;
+        ExecuteThreshold = executeThreshold;
+        Lifesteal = lifesteal;
     }
 
     public void Execute(PoolBall owner, PoolBall? target = null)
     {
         if (target != null)
         {
-            ApplyDamage(owner, target, Value, Pierce);
+            if (Duration <= 1)
+            {
+                ApplyDamage(owner, target, Value, Pierce);
+                return;
+            }
+
+            for (int i = 0; i < Duration; i++)
+            {
+                int tickIndex = i;
+                int tickDamage = Value / Duration + (tickIndex < Value % Duration ? 1 : 0);
+                owner.GetTree().CreateTimer(1.0f * (tickIndex + 1)).Timeout += () =>
+                {
+                    if (GodotObject.IsInstanceValid(target))
+                        ApplyDamage(owner, target, tickDamage, Pierce);
+                };
+            }
             return;
         }
 
@@ -56,13 +75,12 @@ public sealed class DamageAbility : IBallAbility
         for (int i = 0; i < Duration; i++)
         {
             int tickIndex = i;
+            int tickDamage = Value / Duration + (tickIndex < Value % Duration ? 1 : 0);
             owner.GetTree().CreateTimer(1.0f * (tickIndex + 1)).Timeout += () =>
             {
                 var targets = GetEnemiesInArea(owner);
                 foreach (var enemy in targets)
-                {
-                    ApplyDamage(owner, enemy, Value, Pierce);
-                }
+                    ApplyDamage(owner, enemy, tickDamage, Pierce);
             };
         }
     }
@@ -113,9 +131,24 @@ public sealed class DamageAbility : IBallAbility
             return;
         }
 
-        int remainingDamage = damage;
+        int targetHealthBefore = (int)target.GetMeta("health");
+        int targetMaxHealth = target.HasMeta("max_health") ? (int)target.GetMeta("max_health") : targetHealthBefore;
+        if (ExecuteThreshold > 0f && targetMaxHealth > 0 && targetHealthBefore / (float)targetMaxHealth <= ExecuteThreshold)
+        {
+            target.SetMeta("health", 0);
+            SyncTargetState(target);
+            return;
+        }
 
-        if (!pierce)
+        if (target.BallAbility is DefenseAbility targetDefense)
+        {
+            damage = targetDefense.ModifyIncomingDamage(damage);
+            if (damage <= 0)
+                return;
+        }
+        int remainingDamage = damage;
+        bool bypassShield = pierce || CounterRules.HasEffect(owner, target, "ignore_shield");
+        if (!bypassShield)
         {
             int shield = target.HasMeta("shield") ? (int)target.GetMeta("shield") : 0;
             if (shield > 0)
@@ -146,6 +179,18 @@ public sealed class DamageAbility : IBallAbility
             AbilityLogger.Log(owner, "DamageAbility", "ABSORBED",
                 $"Target: {target.Name}, Remaining Shield: {(target.HasMeta("shield") ? (int)target.GetMeta("shield") : 0)}");
             GD.Print($"[ABILITY] {owner.Name} DamageAbility was absorbed by {target.Name}'s shield.");
+        }
+
+        if (Lifesteal > 0 && targetHealthBefore > 0)
+        {
+            int dealtToHealth = Math.Max(0, targetHealthBefore - (int)target.GetMeta("health"));
+            if (dealtToHealth > 0 && owner.HasMeta("health"))
+            {
+                int ownerHealth = (int)owner.GetMeta("health");
+                int ownerMaxHealth = owner.HasMeta("max_health") ? (int)owner.GetMeta("max_health") : ownerHealth + Lifesteal;
+                owner.SetMeta("health", Math.Min(ownerMaxHealth, ownerHealth + Lifesteal));
+                SyncTargetState(owner);
+            }
         }
 
         SyncTargetState(target);

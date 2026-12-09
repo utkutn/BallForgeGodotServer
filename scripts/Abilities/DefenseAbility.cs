@@ -8,13 +8,26 @@ public sealed class DefenseAbility : IBallAbility
     public int Shield { get; }
     public bool Invulnerable { get; }
     public float Reflect { get; }
+    public bool Block { get; }
+    public int Threshold { get; }
+    public int Reduction { get; }
+    public bool Sturdy { get; }
+    public bool FloatOnWater { get; }
+    public bool SoftImpact { get; }
 
-    public DefenseAbility(int shield, bool invulnerable, float reflect, bool activateOnStop)
+    public DefenseAbility(int shield, bool invulnerable, float reflect, bool activateOnStop,
+        bool block = false, int threshold = 0, int reduction = 0, bool sturdy = false, bool floatOnWater = false, bool softImpact = false)
     {
         Shield = shield;
         Invulnerable = invulnerable;
         Reflect = reflect;
         ActivateOnStop = activateOnStop;
+        Block = block;
+        Threshold = threshold;
+        Reduction = reduction;
+        Sturdy = sturdy;
+        FloatOnWater = floatOnWater;
+        SoftImpact = softImpact;
     }
 
     public void Execute(PoolBall owner, PoolBall? target = null)
@@ -41,5 +54,12 @@ public sealed class DefenseAbility : IBallAbility
             GD.Print($"[ABILITY] {owner.Name} DefenseAbility enables {Reflect * 100}% reflect.");
         }
     }
-}
 
+    public int ModifyIncomingDamage(int damage)
+    {
+        if (Block || (Threshold > 0 && damage < Threshold))
+            return 0;
+        int adjusted = System.Math.Max(0, damage - Reduction);
+        return SoftImpact ? (int)System.Math.Ceiling(adjusted * 0.5f) : adjusted;
+    }
+}
