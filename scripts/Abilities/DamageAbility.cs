@@ -14,8 +14,10 @@ public sealed class DamageAbility : IBallAbility
     public string Effect { get; }
     public float ExecuteThreshold { get; }
     public int Lifesteal { get; }
+    public float SlowPercent { get; }
+    public int SlowShots { get; }
 
-    public DamageAbility(int value, int aoe, int duration, bool pierce, bool activateOnStop, string effect = "", float executeThreshold = 0f, int lifesteal = 0)
+    public DamageAbility(int value, int aoe, int duration, bool pierce, bool activateOnStop, string effect = "", float executeThreshold = 0f, int lifesteal = 0, float slowPercent = 0f, int slowShots = 1)
     {
         Value = value;
         AreaOfEffect = aoe;
@@ -25,6 +27,8 @@ public sealed class DamageAbility : IBallAbility
         Effect = effect ?? string.Empty;
         ExecuteThreshold = executeThreshold;
         Lifesteal = lifesteal;
+        SlowPercent = slowPercent;
+        SlowShots = slowShots;
     }
 
     public void Execute(PoolBall owner, PoolBall? target = null)

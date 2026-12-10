@@ -657,7 +657,23 @@ public partial class Server : Node
             // YETENEKLİ VURUŞ: Bu turda henüz bu top tarafından yetenek kullanılmadıysa
             if (!_abilityUsedThisTurn.Contains(attacker.Name))
             {
-                if (attacker.BallAbility is DamageAbility pierceAbility &&
+                if (attacker.BallAbility is DamageAbility mudSlowAbility &&
+                    string.Equals(mudSlowAbility.Effect, "mud_slow", StringComparison.OrdinalIgnoreCase))
+                {
+                    int attackerTeamForSlow = (int)attacker.GetMeta("team_id");
+                    int defenderTeamForSlow = (int)defender.GetMeta("team_id");
+                    float slowPercent = Mathf.Clamp(mudSlowAbility.SlowPercent, 0f, 0.9f);
+                    int slowShots = Math.Clamp(mudSlowAbility.SlowShots, 0, 10);
+                    if (attackerTeamForSlow != defenderTeamForSlow && slowPercent > 0f && slowShots > 0)
+                    {
+                        defender.SetMeta("mud_slow_percent", slowPercent);
+                        defender.SetMeta("mud_slow_shots_remaining", slowShots);
+                        AbilityLogger.Log(attacker, "MudSlow", "APPLIED",
+                            $"Target: {defender.Name}; next {slowShots} launch(es) reduced by {slowPercent:P0}");
+                        _abilityUsedThisTurn.Add(attacker.Name);
+                    }
+                }
+                else if (attacker.BallAbility is DamageAbility pierceAbility &&
                     !pierceAbility.ActivateOnStop && pierceAbility.Pierce)
                 {
                     // Pierce, ekstra hasar üretmez; aşağıdaki normal çarpışma hasarı
@@ -1005,6 +1021,32 @@ public partial class Server : Node
 
             if (ball is PoolBall launchedBall)
                 launchedBall.ArmStopAbility();
+
+            if (ball.HasMeta("mud_slow_percent"))
+            {
+                float slowPercent = Mathf.Clamp((float)ball.GetMeta("mud_slow_percent"), 0f, 0.9f);
+                int remainingShots = ball.HasMeta("mud_slow_shots_remaining")
+                    ? (int)ball.GetMeta("mud_slow_shots_remaining")
+                    : 1;
+                if (remainingShots > 0)
+                {
+                    force *= 1f - slowPercent;
+                    remainingShots--;
+                    if (remainingShots > 0)
+                        ball.SetMeta("mud_slow_shots_remaining", remainingShots);
+                    else
+                    {
+                        ball.RemoveMeta("mud_slow_percent");
+                        ball.RemoveMeta("mud_slow_shots_remaining");
+                    }
+                    GD.Print($"[SPECIAL] MudSlow | CONSUMED | Ball: {ball.Name} | Launch force reduced by {slowPercent:P0}; slowed launches remaining: {remainingShots}");
+                }
+                else
+                {
+                    ball.RemoveMeta("mud_slow_percent");
+                    ball.RemoveMeta("mud_slow_shots_remaining");
+                }
+            }
 
             ball.Sleeping = false;
             ball.ApplyCentralImpulse(force);

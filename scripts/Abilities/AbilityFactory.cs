@@ -46,7 +46,7 @@ public static class AbilityFactory
         if (duration <= 0 && string.Equals(effect, "burn", StringComparison.OrdinalIgnoreCase))
             duration = 2;
 
-        return new DamageAbility(value, aoe, duration, pierce, onStop, effect, GetFloat(root, "execute"), GetInt(root, "lifesteal"));
+        return new DamageAbility(value, aoe, duration, pierce, onStop, effect, GetFloat(root, "execute"), GetInt(root, "lifesteal"), GetFloat(root, "slow_percent"), GetInt(root, "slow_shots", 1));
     }
 
     private static DefenseAbility CreateDefenseAbility(JsonElement root)
