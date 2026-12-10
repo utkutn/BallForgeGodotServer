@@ -294,7 +294,9 @@ public partial class Server : Node
                 int dmg = ball.HasMeta("damage") ? (int)ball.GetMeta("damage") : 0;
                 string abilityJson = ball.HasMeta("ability_json") ? (string)ball.GetMeta("ability_json") : "{}";
                 string ballName = ball.HasMeta("ball_name") ? (string)ball.GetMeta("ball_name") : string.Empty;
-                clientNodePeer.RpcId(peerId, "SyncSpawnBall", ball.Name, ball.Position, tIdx, team, hp, dmg, abilityJson, ballName);
+                string rarity = ball.HasMeta("ball_rarity") ? (string)ball.GetMeta("ball_rarity") : string.Empty;
+                string description = ball.HasMeta("ball_description") ? (string)ball.GetMeta("ball_description") : string.Empty;
+                clientNodePeer.RpcId(peerId, "SyncSpawnBall", ball.Name, ball.Position, tIdx, team, hp, dmg, abilityJson, ballName, rarity, description);
                 int shield = ball.HasMeta("shield") ? (int)ball.GetMeta("shield") : 0;
                 clientNodePeer.RpcId(peerId, "SyncBallStatsWithShield", ball.Name, hp, shield);
                 if (ball.HasMeta("invulnerable") && (int)ball.GetMeta("invulnerable") != 0)
@@ -518,6 +520,8 @@ public partial class Server : Node
         ball.SetMeta("texture_idx", textureIndex);
         ball.SetMeta("ability_json", abilityJsonString);
         ball.SetMeta("ball_name", item.ballName ?? string.Empty);
+        ball.SetMeta("ball_rarity", item.rarity ?? string.Empty);
+        ball.SetMeta("ball_description", item.description ?? string.Empty);
 
         // Client’tan gelen health/damage yerine API’den gelen değerleri set ediyoruz
         ball.SetMeta("health", serverHealth);
@@ -581,7 +585,7 @@ public partial class Server : Node
 
             var clientNode = GetParent().GetNode("Client");
             // Client’e de serverHealth/serverDamage ve yetenek JSON'u gönderiyoruz
-            clientNode.Rpc("SyncSpawnBall", ball.Name, pos, textureIndex, teamId, serverHealth, serverDamage, abilityJsonString, item.ballName ?? string.Empty);
+            clientNode.Rpc("SyncSpawnBall", ball.Name, pos, textureIndex, teamId, serverHealth, serverDamage, abilityJsonString, item.ballName ?? string.Empty, item.rarity ?? string.Empty, item.description ?? string.Empty);
             GD.Print($"[BALL-SPAWN] Match={match.matchId} Server=godot_headless-{match.matchId} Ball={ball.Name} Team={teamId} Template={textureIndex} Position=({pos.X:F2},{pos.Y:F2}) UDP={match.serverPort}");
             ReportBallSpawnedEvent(match.matchId, match.serverPort, ball.Name, teamId, textureIndex, pos.X, pos.Y);
         }

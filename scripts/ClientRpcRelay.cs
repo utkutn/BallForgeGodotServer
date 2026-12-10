@@ -12,7 +12,7 @@ public partial class ClientRpcRelay : Node
     [Rpc(MultiplayerApi.RpcMode.AnyPeer)] public void RemoveRune(string runeName) { }
     [Rpc(MultiplayerApi.RpcMode.AnyPeer)] public void UpdateHealth(int newHealth) { }
     [Rpc(MultiplayerApi.RpcMode.AnyPeer)] public void SyncShieldAbsorbed(string ballName, int absorbedAmount) { }
-    [Rpc(MultiplayerApi.RpcMode.AnyPeer)] public void SyncSpawnBall(string name, Vector2 pos, int textureIndex, int teamId, int health, int damage, string abilityJson, string ballName) { }
+    [Rpc(MultiplayerApi.RpcMode.AnyPeer)] public void SyncSpawnBall(string name, Vector2 pos, int textureIndex, int teamId, int health, int damage, string abilityJson, string ballName, string rarity, string abilityDescription) { }
     [Rpc(MultiplayerApi.RpcMode.AnyPeer)] public void SyncBallStats(string ballName, int health) { }
     [Rpc(MultiplayerApi.RpcMode.AnyPeer)] public void SyncBallStatsWithShield(string ballName, int health, int shield) { }
     [Rpc(MultiplayerApi.RpcMode.AnyPeer)] public void RemoveBall(string ballName) { }

@@ -82,6 +82,7 @@ public class BallItem
     public int health { get; set; }      // API'den gelen HP
     public JsonElement ability { get; set; }
     public string rarity { get; set; }
+    public string description { get; set; }
 }
 
 public class UserItemResponse
