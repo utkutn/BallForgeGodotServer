@@ -43,6 +43,7 @@ public static class AbilityFactory
         bool pierce = GetBool(root, "pierce");
         bool onStop = GetBool(root, "on_stop");
         string effect = GetString(root, "effect");
+        onStop |= string.Equals(effect, "meteor_shower", StringComparison.OrdinalIgnoreCase);
         if (duration <= 0 && string.Equals(effect, "burn", StringComparison.OrdinalIgnoreCase))
             duration = 2;
 

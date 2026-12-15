@@ -454,7 +454,16 @@ public partial class PoolBall : RigidBody2D
             BallAbility.Execute(this);
             AbilityLogger.Log(this, BallAbility.GetType().Name, "EXECUTE_RETURNED", "Activation: stop");
             if (BallAbility is DamageAbility dmg)
+            {
                 clientNode?.Rpc("SyncAbilityActivated", Name, "damage", dmg.Value);
+                if (string.Equals(dmg.Effect, "meteor_shower", System.StringComparison.OrdinalIgnoreCase)
+                    && dmg.AreaOfEffect > 0)
+                {
+                    int meteorSeed = unchecked((int)GD.Randi());
+                    clientNode?.Rpc("PlayMeteorShower", GlobalPosition, (float)dmg.AreaOfEffect, meteorSeed);
+                    GD.Print($"[METEOR] VFX broadcast on stop | Ball={Name} | AOE={dmg.AreaOfEffect} | Seed={meteorSeed}");
+                }
+            }
             else if (BallAbility is PhysicsAbility phy)
                 clientNode?.Rpc("SyncAbilityActivated", Name, "physics", (int)phy.Push);
         }
