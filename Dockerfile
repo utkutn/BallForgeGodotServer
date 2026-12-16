@@ -3,7 +3,8 @@ FROM ubuntu:22.04
 ENV DEBIAN_FRONTEND=noninteractive \
     DOTNET_CLI_TELEMETRY_OPTOUT=1 \
     DOTNET_NOLOGO=1 \
-    GODOT_HOME=/usr/local/bin/godot_mono
+    GODOT_HOME=/usr/local/bin/godot_mono \
+    HOME=/home/godot
 
 # Gerekli sistem paketleri
 RUN apt-get update && apt-get install -y --no-install-recommends \
@@ -38,6 +39,9 @@ COPY . /app
 RUN if ls *.sln >/dev/null 2>&1 || ls *.csproj >/dev/null 2>&1; then \
         dotnet build -c Release; \
     fi
+
+RUN groupadd --gid 10001 godot && useradd --uid 10001 --gid godot --home-dir /home/godot --create-home --shell /usr/sbin/nologin godot && chown -R 10001:10001 /app /home/godot
+USER 10001:10001
 
 # Headless authoritative server
 CMD ["/usr/local/bin/godot_mono/Godot_v4.7.2-stable_mono_linux.x86_64", "--headless", "--server"]

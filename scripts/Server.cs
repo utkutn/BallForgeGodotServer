@@ -1,4 +1,4 @@
-﻿using Godot;
+using Godot;
 using System;
 using System.Collections.Generic;
 using System.Text.Json;
@@ -469,7 +469,7 @@ public partial class Server : Node
         }
     }
 
-    [Rpc(MultiplayerApi.RpcMode.AnyPeer)]
+    [Rpc(MultiplayerApi.RpcMode.Authority)]
     public void RequestSpawnBall(Vector2 pos, Vector2 force, int textureIndex, int teamId, int health, int damage, string abilityJson)
     {
         // GÜVENLİK: Sıra kontrolü (oyunun başından sonra spawn yok, ama güvenlik için kontrol edelim)

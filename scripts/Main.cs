@@ -1,4 +1,4 @@
-﻿using Godot;
+using Godot;
 using System;
 using System.Collections.Generic;
 using System.Text;
@@ -40,7 +40,7 @@ public partial class Main : Node
             GD.Print("[MAIN] Server modu aktif.");
             ParseCommandLineArgs(gData);
 
-            if (!string.IsNullOrEmpty(gData.CurrentMatchId))
+            if (Guid.TryParse(gData.CurrentMatchId, out _))
             {
                 GD.Print($"[MAIN] MatchID yakalandı: {gData.CurrentMatchId}. Detaylar API'den isteniyor...");
                 RequestMatchDetails(gData.CurrentMatchId);
@@ -57,17 +57,16 @@ public partial class Main : Node
 
     private void ParseCommandLineArgs(GlobalData gData)
     {
+        _gameServerKey = System.Environment.GetEnvironmentVariable("GAME_SERVER_KEY") ?? "";
         var args = OS.GetCmdlineArgs();
         foreach (string arg in args)
         {
-            if (arg.StartsWith("--match_id="))
-                gData.CurrentMatchId = arg.Split("=")[1];
+            if (arg.StartsWith("--match_id=", StringComparison.Ordinal))
+                gData.CurrentMatchId = arg.Substring("--match_id=".Length).Trim();
 
             if (arg.StartsWith("--port="))
                 GD.Print("[MAIN] Port Parametresi: " + arg.Split("=")[1]);
 
-            if (arg.StartsWith("--server_key="))
-                _gameServerKey = arg.Substring("--server_key=".Length);
         }
     }
 
@@ -102,10 +101,28 @@ public partial class Main : Node
             {
                 string json = Encoding.UTF8.GetString(body);
                 var matchData = JsonSerializer.Deserialize<MatchSessionData>(json);
+                if (RuntimeMode.IsServer && (matchData == null
+                    || !string.Equals(matchData.matchId, GlobalData.Instance.CurrentMatchId, StringComparison.OrdinalIgnoreCase)
+                    || string.IsNullOrWhiteSpace(matchData.player1Id)
+                    || string.IsNullOrWhiteSpace(matchData.player2Id)
+                    || matchData.player1Id == matchData.player2Id
+                    || matchData.serverPort < 1 || matchData.serverPort > 65535
+                    || matchData.player1Deck?.items == null || matchData.player2Deck?.items == null))
+                {
+                    GD.PrintErr("[MAIN] Match session missing or inconsistent; headless server is stopping.");
+                    GetTree().Quit(1);
+                    return;
+                }
                 GlobalData.Instance.ActiveMatch = matchData;
 
                 var serverNode = GetNodeOrNull<Server>("Server");
-                if (RuntimeMode.IsServer && serverNode != null)
+                if (RuntimeMode.IsServer && serverNode == null)
+                {
+                    GD.PrintErr("[MAIN] Server node is missing; headless server is stopping.");
+                    GetTree().Quit(1);
+                    return;
+                }
+                if (RuntimeMode.IsServer)
                 {
                     serverNode.SetGameServerKey(_gameServerKey);
                     serverNode.StartServer(matchData.serverPort);
