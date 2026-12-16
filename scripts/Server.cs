@@ -1,4 +1,4 @@
-using Godot;
+﻿using Godot;
 using System;
 using System.Collections.Generic;
 using System.Text.Json;
@@ -127,7 +127,7 @@ public partial class Server : Node
             }
         };
 
-        string url = "http://host.docker.internal:8080/api/match/validate-game-ticket";
+        string url = "http://ballforge-app:8080/api/match/validate-game-ticket";
         Error error = request.Request(url, headers, HttpClient.Method.Post, requestJson);
         if (error != Error.Ok)
         {
@@ -629,7 +629,7 @@ public partial class Server : Node
             }
         };
 
-        Error error = request.Request("http://host.docker.internal:8080/api/match/server-event",
+        Error error = request.Request("http://ballforge-app:8080/api/match/server-event",
                 headers, HttpClient.Method.Post, payload);
         if (error != Error.Ok)
         {
@@ -1273,7 +1273,7 @@ private bool AnyBallMoving()
             ScheduleResultRetry(winnerTeamId);
         };
 
-        Error error = request.Request("http://host.docker.internal:8080/api/matches/report", headers, HttpClient.Method.Post, payload);
+        Error error = request.Request("http://ballforge-app:8080/api/matches/report", headers, HttpClient.Method.Post, payload);
         if (error != Error.Ok)
         {
             _resultReportInFlight = false;

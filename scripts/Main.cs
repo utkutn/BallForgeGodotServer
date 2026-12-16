@@ -1,4 +1,4 @@
-using Godot;
+﻿using Godot;
 using System;
 using System.Collections.Generic;
 using System.Text;
@@ -47,7 +47,8 @@ public partial class Main : Node
             }
             else
             {
-                GD.PrintErr("[ERROR] MatchID bulunamadı! Varsayılan oyun başlatılıyor.");
+                GD.PrintErr("[ERROR] MatchID bulunamadı; headless server fail-closed kapatılıyor.");
+                GetTree().Quit(1);
             }
         }
     }
@@ -79,12 +80,13 @@ public partial class Main : Node
         // Backend URL'niz
         if (string.IsNullOrWhiteSpace(_gameServerKey))
         {
-            GD.PrintErr("[MAIN] Oyun sunucusu anahtarı yok; güvenli maç verisi alınamadı.");
+            GD.PrintErr("[MAIN] Oyun sunucusu anahtarı yok; headless server fail-closed kapatılıyor.");
             httpRequest.QueueFree();
+            GetTree().Quit(1);
             return;
         }
 
-        string url = $"http://host.docker.internal:8080/api/match/server-session?matchId={Uri.EscapeDataString(matchId)}";
+        string url = $"http://ballforge-app:8080/api/match/server-session?matchId={Uri.EscapeDataString(matchId)}";
         string[] headers = { "X-Game-Server-Key: " + _gameServerKey };
         httpRequest.Request(url, headers);
     }
@@ -134,8 +136,15 @@ public partial class Main : Node
 
     private void StartDefaultGame()
     {
+        if (RuntimeMode.IsServer)
+        {
+            GD.PrintErr("[MAIN] Match session could not be verified; headless server is stopping.");
+            GetTree().Quit(1);
+            return;
+        }
+
         GD.Print("[MAIN] -> Varsayılan oyun modu aktif ediliyor. Yerel ayarlarla devam ediliyor.");
-        // Varsayılan oyun başlatma işlemlerini buraya yazabilirsiniz
+        // Client-only local fallback.
         CallDeferred(nameof(newGame));
     }
     public void load_images()
