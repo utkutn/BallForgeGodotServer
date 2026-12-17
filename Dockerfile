@@ -41,7 +41,8 @@ RUN if ls *.sln >/dev/null 2>&1 || ls *.csproj >/dev/null 2>&1; then \
     fi
 
 RUN groupadd --gid 10001 godot && useradd --uid 10001 --gid godot --home-dir /home/godot --create-home --shell /usr/sbin/nologin godot && chown -R 10001:10001 /app /home/godot
+RUN chmod 0555 /app/server-entrypoint.sh
 USER 10001:10001
 
 # Headless authoritative server
-CMD ["/usr/local/bin/godot_mono/Godot_v4.7.2-stable_mono_linux.x86_64", "--headless", "--server"]
+CMD ["/app/server-entrypoint.sh", "--headless", "--server"]

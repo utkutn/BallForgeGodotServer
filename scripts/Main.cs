@@ -6,6 +6,7 @@ using System.Text.Json;
 
 public partial class Main : Node
 {
+    private const string GameServerKeyPath = "/run/ballforge-secrets/server-key";
     [Export] public PackedScene ballScene;
     [Export] public PackedScene runeScene; // YENİ
     public List<Texture2D> rune_images = new List<Texture2D>(); // YENİ
@@ -57,7 +58,18 @@ public partial class Main : Node
 
     private void ParseCommandLineArgs(GlobalData gData)
     {
-        _gameServerKey = System.Environment.GetEnvironmentVariable("GAME_SERVER_KEY") ?? "";
+        try
+        {
+            _gameServerKey = System.IO.File.ReadAllText(GameServerKeyPath).Trim();
+        }
+        catch (System.IO.IOException)
+        {
+            _gameServerKey = "";
+        }
+        catch (UnauthorizedAccessException)
+        {
+            _gameServerKey = "";
+        }
         var args = OS.GetCmdlineArgs();
         foreach (string arg in args)
         {
@@ -79,7 +91,7 @@ public partial class Main : Node
         // Backend URL'niz
         if (string.IsNullOrWhiteSpace(_gameServerKey))
         {
-            GD.PrintErr("[MAIN] Oyun sunucusu anahtarı yok; headless server fail-closed kapatılıyor.");
+            GD.PrintErr("[MAIN] Oyun sunucusu anahtarı yok veya okunamadı; headless server fail-closed kapatılıyor.");
             httpRequest.QueueFree();
             GetTree().Quit(1);
             return;
@@ -141,10 +153,7 @@ public partial class Main : Node
         }
         else
         {
-            // Hata durumunda dönen yanıtın gövdesini (body) incelemek için ekliyoruz (varsa)
-            string errorDetails = body != null ? Encoding.UTF8.GetString(body) : "Boş yanıt gövdesi";
-
-            GD.PrintErr($"[MAIN] API Hatası! Kod: {responseCode}. Detay: {errorDetails}");
+            GD.PrintErr($"[MAIN] API Hatası! Kod: {responseCode}.");
             GD.Print("[MAIN] Sunucu yanıtı başarısız (200 dönmedi). Varsayılan oyun başlatılıyor...");
 
             StartDefaultGame(); // Varsayılan oyun başlatma metodumuz
