@@ -20,6 +20,8 @@ public partial class Server : Node
 
     // KRİTİK: Vuruşu başlatan topun adını burada tutuyoruz
     private string _currentAttackerBallName = "";
+    private readonly HashSet<string> _comboTargetsHitThisShot = new HashSet<string>(StringComparer.Ordinal);
+    private int _comboCount;
 
     // GÜVENLIK: Per-turn vuruş hakkı ve network tick rate
     private Dictionary<long, bool> _hasShotThisTurn = new Dictionary<long, bool>();
@@ -753,6 +755,14 @@ public partial class Server : Node
         int teamA = (int)ballA.GetMeta("team_id");
         int teamB = (int)ballB.GetMeta("team_id");
         if (teamA == teamB) return;
+
+        if (_comboTargetsHitThisShot.Add(ballB.Name))
+        {
+            _comboCount++;
+            if (_comboCount >= 2)
+                GetParent().GetNodeOrNull<Node>("Client")?.Rpc("SyncCombo", _comboCount);
+        }
+
         // Cotton Wad cushions the physical knockback from normal contact.
         if (ballB is PoolBall cottonBall && cottonBall.BallAbility is DefenseAbility { SoftImpact: true })
         {
@@ -1023,6 +1033,8 @@ public partial class Server : Node
 
             // Vuran topu "Aktif Saldırgan" olarak işaretle
             _currentAttackerBallName = ball.Name;
+            _comboTargetsHitThisShot.Clear();
+            _comboCount = 0;
             _abilityUsedThisTurn.Clear();
 
             if (ball is PoolBall launchedBall)
