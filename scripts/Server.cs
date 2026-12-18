@@ -40,9 +40,10 @@ public partial class Server : Node
     private HashSet<string> _abilityUsedThisTurn = new HashSet<string>();
     private bool _serverStarted;
 
-    public void SetGameServerKey(string key)
+    public bool SetGameServerKey(string key)
     {
-        _gameServerKey = key ?? "";
+        _gameServerKey = ServerCredentialPolicy.IsValidGameServerKey(key) ? key : "";
+        return !string.IsNullOrEmpty(_gameServerKey);
     }
 
     private Dictionary<int, string> runeMap = new Dictionary<int, string> {
@@ -127,8 +128,8 @@ public partial class Server : Node
             }
         };
 
-        string url = "http://ballforge-app:8080/api/match/validate-game-ticket";
-        Error error = request.Request(url, headers, HttpClient.Method.Post, requestJson);
+        Error error = BackendApiTransport.Request(request, "api/match/validate-game-ticket",
+                headers, HttpClient.Method.Post, requestJson);
         if (error != Error.Ok)
         {
             request.QueueFree();
@@ -198,19 +199,18 @@ public partial class Server : Node
         if (!RuntimeMode.IsServer) return;
         _tableInstance = GetParent().GetNodeOrNull<Node2D>("Table");
 
-        if (RuntimeMode.TryGetServerPort(out int port))
-        {
-            StartServer(port);
-        }
-        else
-        {
-            GD.Print("[SERVER] Port check-session cevabi bekleniyor.");
-        }
+        GD.Print("[SERVER] Waiting for verified match session and game-server credential.");
     }
 
     public bool StartServer(int port)
     {
         if (_serverStarted) return true;
+        if (RuntimeMode.IsServer && !ServerCredentialPolicy.IsValidGameServerKey(_gameServerKey))
+        {
+            GD.PrintErr("[SERVER] Missing or invalid game-server credential; refusing to bind ENet.");
+            GetTree().Quit(1);
+            return false;
+        }
         if (port <= 0 || port > 65535)
         {
             GD.PrintErr($"[SERVER] Gecersiz port: {port}");
@@ -629,7 +629,7 @@ public partial class Server : Node
             }
         };
 
-        Error error = request.Request("http://ballforge-app:8080/api/match/server-event",
+        Error error = BackendApiTransport.Request(request, "api/match/server-event",
                 headers, HttpClient.Method.Post, payload);
         if (error != Error.Ok)
         {
@@ -1273,7 +1273,8 @@ private bool AnyBallMoving()
             ScheduleResultRetry(winnerTeamId);
         };
 
-        Error error = request.Request("http://ballforge-app:8080/api/matches/report", headers, HttpClient.Method.Post, payload);
+        Error error = BackendApiTransport.Request(request, "api/matches/report",
+                headers, HttpClient.Method.Post, payload);
         if (error != Error.Ok)
         {
             _resultReportInFlight = false;

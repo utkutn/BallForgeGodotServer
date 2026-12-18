@@ -39,7 +39,7 @@ public partial class Main : Node
         if (RuntimeMode.IsServer)
         {
             GD.Print("[MAIN] Server modu aktif.");
-            ParseCommandLineArgs(gData);
+            if (!ParseCommandLineArgs(gData)) return;
 
             if (Guid.TryParse(gData.CurrentMatchId, out _))
             {
@@ -55,12 +55,16 @@ public partial class Main : Node
     }
 
     private string _gameServerKey = "";
+    private string _backendBaseUrl = "";
+    private bool _allowInsecureBackend;
+    private int _serverListenPort = 4242;
 
-    private void ParseCommandLineArgs(GlobalData gData)
+    private bool ParseCommandLineArgs(GlobalData gData)
     {
         try
         {
-            _gameServerKey = System.IO.File.ReadAllText(GameServerKeyPath).Trim();
+            string key = System.IO.File.ReadAllText(GameServerKeyPath).Trim();
+            _gameServerKey = ServerCredentialPolicy.IsValidGameServerKey(key) ? key : "";
         }
         catch (System.IO.IOException)
         {
@@ -76,10 +80,33 @@ public partial class Main : Node
             if (arg.StartsWith("--match_id=", StringComparison.Ordinal))
                 gData.CurrentMatchId = arg.Substring("--match_id=".Length).Trim();
 
-            if (arg.StartsWith("--port="))
-                GD.Print("[MAIN] Port Parametresi: " + arg.Split("=")[1]);
+            if (arg.StartsWith("--port=", StringComparison.Ordinal))
+            {
+                string portValue = arg.Substring("--port=".Length).Trim();
+                if (!int.TryParse(portValue, out _serverListenPort)
+                    || _serverListenPort <= 0 || _serverListenPort > 65535)
+                {
+                    GD.PrintErr("[MAIN] Server listen port is invalid; headless server is stopping.");
+                    GetTree().Quit(1);
+                    return false;
+                }
+                GD.Print("[MAIN] ENet internal listen port: " + _serverListenPort);
+            }
 
+            if (arg.StartsWith("--backend-url=", StringComparison.Ordinal))
+                _backendBaseUrl = arg.Substring("--backend-url=".Length).Trim();
+
+            if (arg == "--allow-insecure-backend")
+                _allowInsecureBackend = true;
         }
+
+        if (!BackendApiTransport.Configure(_backendBaseUrl, _allowInsecureBackend))
+        {
+            GD.PrintErr("[MAIN] Backend URL is invalid or does not use HTTPS; headless server is stopping.");
+            GetTree().Quit(1);
+            return false;
+        }
+        return true;
     }
 
     private void RequestMatchDetails(string matchId)
@@ -89,17 +116,23 @@ public partial class Main : Node
         httpRequest.RequestCompleted += OnMatchDetailsLoaded;
 
         // Backend URL'niz
-        if (string.IsNullOrWhiteSpace(_gameServerKey))
+        if (!ServerCredentialPolicy.IsValidGameServerKey(_gameServerKey))
         {
-            GD.PrintErr("[MAIN] Oyun sunucusu anahtarı yok veya okunamadı; headless server fail-closed kapatılıyor.");
+            GD.PrintErr("[MAIN] Oyun sunucusu anahtarı yok, bozuk veya okunamadı; headless server kapatılıyor.");
             httpRequest.QueueFree();
             GetTree().Quit(1);
             return;
         }
 
-        string url = $"http://ballforge-app:8080/api/match/server-session?matchId={Uri.EscapeDataString(matchId)}";
         string[] headers = { "X-Game-Server-Key: " + _gameServerKey };
-        httpRequest.Request(url, headers);
+        Error error = BackendApiTransport.Request(httpRequest,
+            $"api/match/server-session?matchId={Uri.EscapeDataString(matchId)}", headers);
+        if (error != Error.Ok)
+        {
+            GD.PrintErr($"[MAIN] Backend session request could not start: {error}; headless server is stopping.");
+            httpRequest.QueueFree();
+            GetTree().Quit(1);
+        }
     }
 
     private void OnMatchDetailsLoaded(long result, long responseCode, string[] headers, byte[] body)
@@ -136,8 +169,13 @@ public partial class Main : Node
                 }
                 if (RuntimeMode.IsServer)
                 {
-                    serverNode.SetGameServerKey(_gameServerKey);
-                    serverNode.StartServer(matchData.serverPort);
+                    if (!serverNode.SetGameServerKey(_gameServerKey)
+                        || !serverNode.StartServer(_serverListenPort))
+                    {
+                        GD.PrintErr("[MAIN] Server credential or listener setup failed; headless server is stopping.");
+                        GetTree().Quit(1);
+                        return;
+                    }
                     serverNode.ProcessPendingAuthentications();
                 }
 
