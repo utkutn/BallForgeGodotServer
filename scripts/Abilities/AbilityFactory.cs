@@ -54,6 +54,9 @@ public static class AbilityFactory
     {
         int shield = GetInt(root, "shield");
         bool invulnerable = GetBool(root, "invulnerable");
+        float invulnerableChance = invulnerable
+            ? GetFloat(root, "invulnerable_chance", 1f)
+            : 0f;
         float reflect = GetFloat(root, "reflect");
         bool onStop = GetBool(root, "on_stop");
         bool block = GetBool(root, "block");
@@ -63,7 +66,7 @@ public static class AbilityFactory
         bool floatOnWater = GetBool(root, "float");
         bool softImpact = GetBool(root, "soft_impact");
 
-        return new DefenseAbility(shield, invulnerable, reflect, onStop, block, threshold, reduction, sturdy, floatOnWater, softImpact);
+        return new DefenseAbility(shield, invulnerable, invulnerableChance, reflect, onStop, block, threshold, reduction, sturdy, floatOnWater, softImpact);
     }
 
     private static PhysicsAbility CreatePhysicsAbility(JsonElement root)

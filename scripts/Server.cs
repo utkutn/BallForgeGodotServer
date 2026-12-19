@@ -547,8 +547,8 @@ public partial class Server : Node
             {
                 if (defenseAbility.Invulnerable)
                 {
-                    ball.SetMeta("invulnerable", 1);
-                    GD.Print($"[SPAWN] {ball.Name} invulnerable bayrağı set edildi.");
+                    if (defenseAbility.TryActivateInvulnerability(ball))
+                        GD.Print($"[SPAWN] {ball.Name} invulnerable bayrağı set edildi.");
                 }
                 if (defenseAbility.Shield > 0)
                 {

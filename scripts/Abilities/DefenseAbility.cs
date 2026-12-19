@@ -7,6 +7,7 @@ public sealed class DefenseAbility : IBallAbility
     public bool ActivateOnStop { get; }
     public int Shield { get; }
     public bool Invulnerable { get; }
+    public float InvulnerableChance { get; }
     public float Reflect { get; }
     public bool Block { get; }
     public int Threshold { get; }
@@ -15,11 +16,12 @@ public sealed class DefenseAbility : IBallAbility
     public bool FloatOnWater { get; }
     public bool SoftImpact { get; }
 
-    public DefenseAbility(int shield, bool invulnerable, float reflect, bool activateOnStop,
+    public DefenseAbility(int shield, bool invulnerable, float invulnerableChance, float reflect, bool activateOnStop,
         bool block = false, int threshold = 0, int reduction = 0, bool sturdy = false, bool floatOnWater = false, bool softImpact = false)
     {
         Shield = shield;
         Invulnerable = invulnerable;
+        InvulnerableChance = invulnerable ? Mathf.Clamp(invulnerableChance, 0f, 1f) : 0f;
         Reflect = reflect;
         ActivateOnStop = activateOnStop;
         Block = block;
@@ -44,8 +46,7 @@ public sealed class DefenseAbility : IBallAbility
 
         if (Invulnerable)
         {
-            owner.SetMeta("invulnerable", 1);
-            GD.Print($"[ABILITY] {owner.Name} DefenseAbility sets invulnerable flag.");
+            TryActivateInvulnerability(owner);
         }
 
         if (Reflect > 0f)
@@ -53,6 +54,20 @@ public sealed class DefenseAbility : IBallAbility
             owner.SetMeta("reflect", Reflect);
             GD.Print($"[ABILITY] {owner.Name} DefenseAbility enables {Reflect * 100}% reflect.");
         }
+    }
+
+    public bool TryActivateInvulnerability(Node owner)
+    {
+        if (!Invulnerable)
+            return false;
+
+        bool activated = InvulnerableChance >= 1f || GD.Randf() < InvulnerableChance;
+        if (activated)
+        {
+            owner.SetMeta("invulnerable", 1);
+            GD.Print($"[ABILITY] {owner.Name} DefenseAbility sets invulnerable flag ({InvulnerableChance * 100:F0}% chance).");
+        }
+        return activated;
     }
 
     public int ModifyIncomingDamage(int damage)
