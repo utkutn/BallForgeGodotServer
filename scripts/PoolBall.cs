@@ -1,4 +1,4 @@
-#nullable enable
+﻿#nullable enable
 
 using Godot;
 
@@ -10,11 +10,11 @@ public partial class PoolBall : RigidBody2D
     private Line2D? aimLine;
     private const float MovingThreshold = 5.0f;
 
-    // --- Görselleştirme ve Stat Değişkenleri ---
+    // --- GÃ¶rselleÅŸtirme ve Stat DeÄŸiÅŸkenleri ---
     private bool _isMyBall = false;
-    private bool _isTextureLoaded = false; // Görsel yüklendi mi kontrolü
+    private bool _isTextureLoaded = false; // GÃ¶rsel yÃ¼klendi mi kontrolÃ¼
 
-    // Yeni: Önceki canı tutmak için (popup hasar hesaplaması için)
+    // Yeni: Ã–nceki canÄ± tutmak iÃ§in (popup hasar hesaplamasÄ± iÃ§in)
     private int _previousHealth = -1;
     
     // Shield tracking
@@ -26,7 +26,7 @@ public partial class PoolBall : RigidBody2D
     private bool _stopAbilityArmed = false;
     private bool _stopAbilityHasMoved = false;
     private double _stopAbilityStopDuration = 0.0;
-    private double _dbgTimer = 0.0; // [STOPDBG] logu için (test bitince silinebilir)
+    private double _dbgTimer = 0.0; // [STOPDBG] logu iÃ§in (test bitince silinebilir)
     private bool _hasUsedInvulnerable = false;
     private Label? _abilityLabel;
 
@@ -38,23 +38,23 @@ public partial class PoolBall : RigidBody2D
         aimLine = GetNodeOrNull<Line2D>("AimLine");
         _abilityLabel = GetNodeOrNull<Label>("HealthUI/AbilityLabel");
         _shieldLabel = GetNodeOrNull<Label>("HealthUI/ShieldLabel");
-        GD.Print($"[BALL-CLIENT] Top hazır: {Name} | Global Pozisyon: {GlobalPosition} | Takım: {TeamId} | ShieldLabel Bulundu: {_shieldLabel != null}");
+        GD.Print($"[BALL-CLIENT] Top hazÄ±r: {Name} | Global Pozisyon: {GlobalPosition} | TakÄ±m: {TeamId} | ShieldLabel Bulundu: {_shieldLabel != null}");
         if (aimLine != null) aimLine.Visible = false;
 
         InputPickable = true;
-        AddToGroup("balls"); // Topların senkronizasyonu için gruba ekliyoruz
+        AddToGroup("balls"); // ToplarÄ±n senkronizasyonu iÃ§in gruba ekliyoruz
     }
 
-    // YENİ: Sunucudan gelen görsel indeksini uygular
+    // YENÄ°: Sunucudan gelen gÃ¶rsel indeksini uygular
     [Rpc(MultiplayerApi.RpcMode.AnyPeer)]
     public void SetBallTexture(int templateId)
     {
-        GD.Print($"[BALL-TEXTURE] {Name} için animasyon atanıyor: {templateId}");
+        GD.Print($"[BALL-TEXTURE] {Name} iÃ§in animasyon atanÄ±yor: {templateId}");
 
         var animSprite = GetNodeOrNull<AnimatedSprite2D>("animatedBall");
         if (animSprite != null)
         {
-            string animName = templateId.ToString(); // Animasyon isimleri sayı şeklinde
+            string animName = templateId.ToString(); // Animasyon isimleri sayÄ± ÅŸeklinde
             if (animSprite.SpriteFrames.HasAnimation(animName))
             {
                 animSprite.Play(animName);
@@ -63,7 +63,7 @@ public partial class PoolBall : RigidBody2D
             }
             else
             {
-                GD.PrintErr($"[BALL-TEXTURE] Animasyon bulunamadı: {animName}");
+                GD.PrintErr($"[BALL-TEXTURE] Animasyon bulunamadÄ±: {animName}");
             }
         }
     }
@@ -86,7 +86,7 @@ public partial class PoolBall : RigidBody2D
         if (BallAbility != null)
         {
             GD.Print($"[ABILITY] {Name} loaded ability: {BallAbility.GetType().Name}");
-            // Yeteneklerin açıklamasını label'da göster
+            // Yeteneklerin aÃ§Ä±klamasÄ±nÄ± label'da gÃ¶ster
             if (_abilityLabel != null)
             {
                 _abilityLabel.Text = GetAbilityDescription(BallAbility);
@@ -121,16 +121,16 @@ public partial class PoolBall : RigidBody2D
             healthBar.Value = health;
         }
 
-        // --- GÜNCELLENEN KISIM: Hasar veya İyileşme Kontrolü ---
-        // Sadece 'health < _previousHealth' yerine 'health != _previousHealth' kullanıyoruz
+        // --- GÃœNCELLENEN KISIM: Hasar veya Ä°yileÅŸme KontrolÃ¼ ---
+        // Sadece 'health < _previousHealth' yerine 'health != _previousHealth' kullanÄ±yoruz
         if (_previousHealth >= 0 && health != _previousHealth)
         {
             int diff = health - _previousHealth;
-            string sign = diff > 0 ? "+" : ""; // Pozitifse başına + koyar
+            string sign = diff > 0 ? "+" : ""; // Pozitifse baÅŸÄ±na + koyar
             ShowHitPopup($"{sign}{diff}");
         }
 
-        // Güncelle: bir sonraki karşılaştırma için önceki canı sakla
+        // GÃ¼ncelle: bir sonraki karÅŸÄ±laÅŸtÄ±rma iÃ§in Ã¶nceki canÄ± sakla
         _previousHealth = health;
     }
     
@@ -146,31 +146,31 @@ public partial class PoolBall : RigidBody2D
         {
             _shieldLabel.Text = newShield > 0 ? newShield.ToString() : "";
             _shieldLabel.Visible = newShield > 0;
-            GD.Print($"[SHIELD-UPDATE] {Name} shield güncellendi: {newShield}");
+            GD.Print($"[SHIELD-UPDATE] {Name} shield gÃ¼ncellendi: {newShield}");
         }
         else
         {
-            GD.PrintErr($"[SHIELD-ERROR] {Name} için ShieldLabel bulunamadı!");
+            GD.PrintErr($"[SHIELD-ERROR] {Name} iÃ§in ShieldLabel bulunamadÄ±!");
         }
     }
 
-    // Yeni: Hasar/pop-up gösterme metodu
-    // Yeni: Hasar/pop-up gösterme metodu
+    // Yeni: Hasar/pop-up gÃ¶sterme metodu
+    // Yeni: Hasar/pop-up gÃ¶sterme metodu
     private void ShowHitPopup(string text)
     {
-        // Popup için Label oluştur
+        // Popup iÃ§in Label oluÅŸtur
         Label popup = new Label();
         popup.Text = text;
         popup.AddThemeFontSizeOverride("font_size", 30);
 
-        // --- YENİ MANTIK: Pozitifse yeşil, negatifse kırmızı ---
+        // --- YENÄ° MANTIK: Pozitifse yeÅŸil, negatifse kÄ±rmÄ±zÄ± ---
         if (text.Contains("+"))
         {
-            popup.AddThemeColorOverride("font_color", new Color(0.2f, 1, 0.2f)); // yeşilimsi
+            popup.AddThemeColorOverride("font_color", new Color(0.2f, 1, 0.2f)); // yeÅŸilimsi
         }
         else
         {
-            popup.AddThemeColorOverride("font_color", new Color(1, 0.2f, 0.2f)); // kırmızımsı
+            popup.AddThemeColorOverride("font_color", new Color(1, 0.2f, 0.2f)); // kÄ±rmÄ±zÄ±msÄ±
         }
 
         // Godot 4 API: HorizontalAlignment ve VerticalAlignment kullan
@@ -180,13 +180,13 @@ public partial class PoolBall : RigidBody2D
         popup.Modulate = new Color(1, 1, 1, 1);
         popup.ZIndex = 1000;
 
-        // Başlangıç pozisyonu: topun üstü
+        // BaÅŸlangÄ±Ã§ pozisyonu: topun Ã¼stÃ¼
         Vector2 startPos = new Vector2(0, -30);
         popup.Position = startPos;
 
         AddChild(popup);
 
-        // Tween ile yukarı hareket ve fade out
+        // Tween ile yukarÄ± hareket ve fade out
         var tween = CreateTween();
         tween.TweenProperty(popup, "position", startPos + new Vector2(0, -40), 0.9f).SetTrans(Tween.TransitionType.Sine).SetEase(Tween.EaseType.Out);
         tween.TweenProperty(popup, "modulate:a", 0.0f, 0.9f).SetTrans(Tween.TransitionType.Sine).SetEase(Tween.EaseType.Out);
@@ -225,7 +225,7 @@ public partial class PoolBall : RigidBody2D
         Label popup = new Label();
         popup.Text = "Invulnerable!";
         popup.AddThemeFontSizeOverride("font_size", 20);
-        popup.AddThemeColorOverride("font_color", new Color(1.0f, 1.0f, 0.0f)); // sarı
+        popup.AddThemeColorOverride("font_color", new Color(1.0f, 1.0f, 0.0f)); // sarÄ±
         popup.HorizontalAlignment = HorizontalAlignment.Center;
         popup.VerticalAlignment = VerticalAlignment.Center;
         popup.Modulate = new Color(1, 1, 1, 1);
@@ -242,13 +242,13 @@ public partial class PoolBall : RigidBody2D
         tween.TweenCallback(Callable.From(() => popup.QueueFree()));
     }
 
-    // YENİ: Dice Rünü Pop-up Efektleri
+    // YENÄ°: Dice RÃ¼nÃ¼ Pop-up Efektleri
     public void ShowDiceLoss(int healthLoss)
     {
         Label popup = new Label();
-        popup.Text = $"ŞANSSIZ! -{healthLoss} HP";
+        popup.Text = $"ÅANSSIZ! -{healthLoss} HP";
         popup.AddThemeFontSizeOverride("font_size", 26);
-        popup.AddThemeColorOverride("font_color", new Color(1.0f, 0.2f, 0.2f)); // kırmızı
+        popup.AddThemeColorOverride("font_color", new Color(1.0f, 0.2f, 0.2f)); // kÄ±rmÄ±zÄ±
         popup.HorizontalAlignment = HorizontalAlignment.Center;
         popup.VerticalAlignment = VerticalAlignment.Center;
         popup.Modulate = new Color(1, 1, 1, 1);
@@ -268,9 +268,9 @@ public partial class PoolBall : RigidBody2D
     public void ShowDiceGain(int damageGain)
     {
         Label popup = new Label();
-        popup.Text = $"ŞANSLI! +{damageGain} DMG";
+        popup.Text = $"ÅANSLI! +{damageGain} DMG";
         popup.AddThemeFontSizeOverride("font_size", 26);
-        popup.AddThemeColorOverride("font_color", new Color(0.2f, 1.0f, 0.2f)); // yeşil
+        popup.AddThemeColorOverride("font_color", new Color(0.2f, 1.0f, 0.2f)); // yeÅŸil
         popup.HorizontalAlignment = HorizontalAlignment.Center;
         popup.VerticalAlignment = VerticalAlignment.Center;
         popup.Modulate = new Color(1, 1, 1, 1);
@@ -290,9 +290,9 @@ public partial class PoolBall : RigidBody2D
     public void ShowDiceJackpot(int healAmount)
     {
         Label popup = new Label();
-        popup.Text = $"🎲 JACKPOT! +{healAmount} HP";
+        popup.Text = $"ğŸ² JACKPOT! +{healAmount} HP";
         popup.AddThemeFontSizeOverride("font_size", 28);
-        popup.AddThemeColorOverride("font_color", new Color(1.0f, 0.84f, 0.0f)); // altın sarı
+        popup.AddThemeColorOverride("font_color", new Color(1.0f, 0.84f, 0.0f)); // altÄ±n sarÄ±
         popup.HorizontalAlignment = HorizontalAlignment.Center;
         popup.VerticalAlignment = VerticalAlignment.Center;
         popup.Modulate = new Color(1, 1, 1, 1);
@@ -311,7 +311,7 @@ public partial class PoolBall : RigidBody2D
 
     public override void _Draw()
     {
-        // Eğer görsel yüklenemediyse yedek olarak bir daire çiz (Hata tespiti için)
+        // EÄŸer gÃ¶rsel yÃ¼klenemediyse yedek olarak bir daire Ã§iz (Hata tespiti iÃ§in)
         if (!_isTextureLoaded)
         {
             DrawCircle(Vector2.Zero, 14.0f, new Color(0.5f, 0.5f, 0.5f, 0.5f));
@@ -319,7 +319,7 @@ public partial class PoolBall : RigidBody2D
 
         if (_isMyBall)
         {
-            // Sadece benim olan topun etrafına halka çiz
+            // Sadece benim olan topun etrafÄ±na halka Ã§iz
             DrawArc(Vector2.Zero, _drawRadius, 0, Mathf.Tau, 64, new Color(1, 0.84f, 0, 0.8f), 3.0f);
         }
     }
@@ -340,14 +340,14 @@ public partial class PoolBall : RigidBody2D
 
         if (@event is InputEventMouseButton mb && mb.ButtonIndex == MouseButton.Left && mb.Pressed)
         {
-            // 1. Hareket kontrolü
+            // 1. Hareket kontrolÃ¼
             if (AnyBallMoving()) return;
 
-            // 2. Sıra kontrolü (Client scriptinden sıranın bizde olup olmadığını al)
+            // 2. SÄ±ra kontrolÃ¼ (Client scriptinden sÄ±ranÄ±n bizde olup olmadÄ±ÄŸÄ±nÄ± al)
             var clientNode = GetTree().Root.FindChild("Client", true, false) as Node;
             if (clientNode != null) return;
 
-            // 3. Sahiplik kontrolü (Sadece kendi topuna nişan alabilirsin)
+            // 3. Sahiplik kontrolÃ¼ (Sadece kendi topuna niÅŸan alabilirsin)
             if (!_isMyBall) return;
 
             activeBall = this;
@@ -386,8 +386,8 @@ public partial class PoolBall : RigidBody2D
         }
     }
 
-    // on_stop yetenekleri yalnızca top gerçekten oyunda hareket ettikten sonra kurulabilir.
-    // Böylece spawn anında Sleeping=true olması yeteneği tetiklemez.
+    // on_stop yetenekleri yalnÄ±zca top gerÃ§ekten oyunda hareket ettikten sonra kurulabilir.
+    // BÃ¶ylece spawn anÄ±nda Sleeping=true olmasÄ± yeteneÄŸi tetiklemez.
     public void ArmStopAbility()
     {
         if (BallAbility?.ActivateOnStop != true || _hasTriggeredStopAbility || _stopAbilityArmed)
@@ -413,9 +413,9 @@ public partial class PoolBall : RigidBody2D
             GD.Print($"[STOPDBG] {Name} v={LinearVelocity.Length():F2} w={Mathf.Abs(AngularVelocity):F3} sleeping={Sleeping} moved={_stopAbilityHasMoved} still={_stopAbilityStopDuration:F2}");
         }
 
-        // Önce hareket görülmeli; yeni oluşturulmuş ve hiç oynatılmamış toplar tetiklenmez.
-        // Eşikler Server.AnyBallMoving() ile aynı tutulur.
-        // Uyuyan top (Sleeping) durmuş sayılır: Godot uyurken hızı sıfırlamayabilir (1-2 px/sn'de donabilir).
+        // Ã–nce hareket gÃ¶rÃ¼lmeli; yeni oluÅŸturulmuÅŸ ve hiÃ§ oynatÄ±lmamÄ±ÅŸ toplar tetiklenmez.
+        // EÅŸikler Server.AnyBallMoving() ile aynÄ± tutulur.
+        // Uyuyan top (Sleeping) durmuÅŸ sayÄ±lÄ±r: Godot uyurken hÄ±zÄ± sÄ±fÄ±rlamayabilir (1-2 px/sn'de donabilir).
         bool hasMeaningfulMotion = !Sleeping &&
             (LinearVelocity.Length() > 1.0f || Mathf.Abs(AngularVelocity) > 0.05f);
         if (hasMeaningfulMotion)
@@ -428,8 +428,8 @@ public partial class PoolBall : RigidBody2D
         if (!_stopAbilityHasMoved)
             return;
 
-        // Sleeping bayrağına güvenme: Sunucu düşük hızı zaten durma kabul ediyor.
-        // Kısa bir süre eşik altında kalması, çarpışma anındaki geçici yavaşlamayı filtreler.
+        // Sleeping bayraÄŸÄ±na gÃ¼venme: Sunucu dÃ¼ÅŸÃ¼k hÄ±zÄ± zaten durma kabul ediyor.
+        // KÄ±sa bir sÃ¼re eÅŸik altÄ±nda kalmasÄ±, Ã§arpÄ±ÅŸma anÄ±ndaki geÃ§ici yavaÅŸlamayÄ± filtreler.
         _stopAbilityStopDuration += delta;
         if (_stopAbilityStopDuration < 0.35)
             return;
@@ -438,6 +438,8 @@ public partial class PoolBall : RigidBody2D
             $"LinearSpeed: {LinearVelocity.Length():F2}; AngularSpeed: {Mathf.Abs(AngularVelocity):F3}; Sleeping: {Sleeping}");
 
         var clientNode = GetTree().Root.FindChild("Client", true, false) as Node;
+        int templateId = HasMeta("texture_idx") ? (int)GetMeta("texture_idx") : 0;
+        int vfxSeed = unchecked((int)GD.Randi());
 
         if (BallAbility is DefenseAbility def && def.Invulnerable && !_hasUsedInvulnerable)
         {
@@ -447,6 +449,7 @@ public partial class PoolBall : RigidBody2D
             _hasUsedInvulnerable = true;
             clientNode?.Rpc("SyncAbilityActivated", Name, "defense", def.Shield);
             clientNode?.Rpc("SyncInvulnerable", Name);
+            clientNode?.Rpc("PlayAbilityVfx", Name, string.Empty, templateId, "defense_stop", GlobalPosition, 0f, vfxSeed);
         }
         else if (!(BallAbility is DefenseAbility def2 && def2.Invulnerable))
         {
@@ -463,9 +466,16 @@ public partial class PoolBall : RigidBody2D
                     clientNode?.Rpc("PlayMeteorShower", GlobalPosition, (float)dmg.AreaOfEffect, meteorSeed);
                     GD.Print($"[METEOR] VFX broadcast on stop | Ball={Name} | AOE={dmg.AreaOfEffect} | Seed={meteorSeed}");
                 }
+                else
+                {
+                    clientNode?.Rpc("PlayAbilityVfx", Name, string.Empty, templateId, dmg.Effect, GlobalPosition, (float)dmg.AreaOfEffect, vfxSeed);
+                }
             }
             else if (BallAbility is PhysicsAbility phy)
+            {
                 clientNode?.Rpc("SyncAbilityActivated", Name, "physics", (int)phy.Push);
+                clientNode?.Rpc("PlayAbilityVfx", Name, string.Empty, templateId, "physics", GlobalPosition, Mathf.Max(phy.PullRadius, phy.AreaOfEffect), vfxSeed);
+            }
         }
 
         _hasTriggeredStopAbility = true;
@@ -485,7 +495,7 @@ public partial class PoolBall : RigidBody2D
         Label popup = new Label();
         popup.Text = text;
         popup.AddThemeFontSizeOverride("font_size", 22);
-        popup.AddThemeColorOverride("font_color", new Color(1.0f, 0.8f, 0.0f)); // altın
+        popup.AddThemeColorOverride("font_color", new Color(1.0f, 0.8f, 0.0f)); // altÄ±n
         popup.HorizontalAlignment = HorizontalAlignment.Center;
         popup.VerticalAlignment = VerticalAlignment.Center;
         popup.Modulate = new Color(1, 1, 1, 1);
@@ -504,20 +514,20 @@ public partial class PoolBall : RigidBody2D
 
     private void PlayDeathEffect()
     {
-        GD.Print($"[CLIENT] {Name} için patlama efekti oynatılıyor.");
+        GD.Print($"[CLIENT] {Name} iÃ§in patlama efekti oynatÄ±lÄ±yor.");
         var explosionScene = GD.Load<PackedScene>("res://scene/BallExplosion.tscn");
         if (explosionScene == null) return;
 
         var explosion = (GpuParticles2D)explosionScene.Instantiate();
 
-        // Pozisyonu nesneyi eklemeden ÖNCE yerel (Position) olarak veriyoruz
+        // Pozisyonu nesneyi eklemeden Ã–NCE yerel (Position) olarak veriyoruz
         // veya ekledikten hemen sonra GlobalPosition veriyoruz.
         explosion.Position = this.GlobalPosition;
 
         // Sahneye ekle
         GetParent().AddChild(explosion);
 
-        // Eğer particles otomatik başlamazsa:
+        // EÄŸer particles otomatik baÅŸlamazsa:
         explosion.Emitting = true;
     }
 

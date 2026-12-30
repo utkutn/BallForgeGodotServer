@@ -215,6 +215,8 @@ public sealed class DamageAbility : IBallAbility
             target.QueueFree();
             clientNode.Rpc("RemoveBall", target.Name);
             clientNode.Rpc("PlayBallExplosion", target.Name);
+            var serverNode = target.GetTree().Root.FindChild("Server", true, false) as Server;
+            serverNode?.CallDeferred(nameof(Server.CheckWinCondition));
         }
     }
 }

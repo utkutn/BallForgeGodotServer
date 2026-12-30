@@ -588,6 +588,20 @@ public partial class Server : Node
             var clientNode = GetParent().GetNode("Client");
             // Client’e de serverHealth/serverDamage ve yetenek JSON'u gönderiyoruz
             clientNode.Rpc("SyncSpawnBall", ball.Name, pos, textureIndex, teamId, serverHealth, serverDamage, abilityJsonString, item.ballName ?? string.Empty, item.rarity ?? string.Empty, item.description ?? string.Empty);
+
+            if (ball is PoolBall spawnedPoolBall)
+            {
+                int vfxSeed = unchecked((int)GD.Randi());
+                if (spawnedPoolBall.BallAbility is DefenseAbility spawnDef && !spawnDef.ActivateOnStop &&
+                    (spawnDef.Shield > 0 || (spawnDef.Invulnerable && ball.HasMeta("invulnerable") && (int)ball.GetMeta("invulnerable") > 0)))
+                {
+                    clientNode.Rpc("PlayAbilityVfx", ball.Name, string.Empty, textureIndex, "defense_spawn", pos, 0f, vfxSeed);
+                }
+                else if (spawnedPoolBall.BallAbility is PhysicsAbility spawnPhy && spawnPhy.SpeedMultiplier > 1f && force != Vector2.Zero)
+                {
+                    clientNode.Rpc("PlayAbilityVfx", ball.Name, string.Empty, textureIndex, "wind_slash", pos, 0f, vfxSeed);
+                }
+            }
             GD.Print($"[BALL-SPAWN] Match={match.matchId} Server=godot_headless-{match.matchId} Ball={ball.Name} Team={teamId} Template={textureIndex} Position=({pos.X:F2},{pos.Y:F2}) UDP={match.serverPort}");
             ReportBallSpawnedEvent(match.matchId, match.serverPort, ball.Name, teamId, textureIndex, pos.X, pos.Y);
         }
@@ -679,6 +693,17 @@ public partial class Server : Node
                         AbilityLogger.Log(attacker, "MudSlow", "APPLIED",
                             $"Target: {defender.Name}; next {slowShots} launch(es) reduced by {slowPercent:P0}");
                         _abilityUsedThisTurn.Add(attacker.Name);
+
+                        int mudTemplateId = attacker.HasMeta("texture_idx") ? (int)attacker.GetMeta("texture_idx") : 0;
+                        GetParent().GetNodeOrNull<Node>("Client")?.Rpc(
+                            "PlayAbilityVfx",
+                            attacker.Name,
+                            defender.Name,
+                            mudTemplateId,
+                            "mud_slow",
+                            defender.GlobalPosition,
+                            0f,
+                            unchecked((int)GD.Randi()));
                     }
                 }
                 else if (attacker.BallAbility is DamageAbility pierceAbility &&
@@ -693,6 +718,16 @@ public partial class Server : Node
                     var clientNodeAbility = GetParent().GetNodeOrNull<Node>("Client");
                     clientNodeAbility?.Rpc("SyncAbilityActivated", attacker.Name, "damage",
                         (int)attacker.GetMeta("damage"));
+                    int pierceTemplateId = attacker.HasMeta("texture_idx") ? (int)attacker.GetMeta("texture_idx") : 0;
+                    clientNodeAbility?.Rpc(
+                        "PlayAbilityVfx",
+                        attacker.Name,
+                        defender.Name,
+                        pierceTemplateId,
+                        "light_beam",
+                        attacker.GlobalPosition,
+                        0f,
+                        unchecked((int)GD.Randi()));
                 }
                 else if (attacker.BallAbility is DamageAbility damageAbility && !damageAbility.ActivateOnStop)
                 {
@@ -733,6 +768,19 @@ public partial class Server : Node
 
                         GD.Print($"[METEOR] VFX broadcast | Ball={attacker.Name} | AOE={damageAbility.AreaOfEffect} | Seed={meteorSeed}");
                     }
+                    else
+                    {
+                        int dmgTemplateId = attacker.HasMeta("texture_idx") ? (int)attacker.GetMeta("texture_idx") : 0;
+                        clientNodeAbility?.Rpc(
+                            "PlayAbilityVfx",
+                            attacker.Name,
+                            defender.Name,
+                            dmgTemplateId,
+                            damageAbility.Effect,
+                            attacker.GlobalPosition,
+                            (float)damageAbility.AreaOfEffect,
+                            unchecked((int)GD.Randi()));
+                    }
                 }
                 else if (attacker.BallAbility is PhysicsAbility physicsAbility && !physicsAbility.ActivateOnStop)
                 {
@@ -745,6 +793,17 @@ public partial class Server : Node
 
                     var clientNodeAbility = GetParent().GetNodeOrNull<Node>("Client");
                     clientNodeAbility?.Rpc("SyncAbilityActivated", attacker.Name, "physics", 0);
+                    int phyTemplateId = attacker.HasMeta("texture_idx") ? (int)attacker.GetMeta("texture_idx") : 0;
+                    float phyRadius = physicsAbility.PullRadius > 0f ? physicsAbility.PullRadius : physicsAbility.AreaOfEffect;
+                    clientNodeAbility?.Rpc(
+                        "PlayAbilityVfx",
+                        attacker.Name,
+                        defender.Name,
+                        phyTemplateId,
+                        "physics",
+                        attacker.GlobalPosition,
+                        phyRadius,
+                        unchecked((int)GD.Randi()));
                 }
             }
         }
@@ -1201,7 +1260,7 @@ private bool AnyBallMoving()
     }
 
     // Server.cs içindeki CheckWinCondition metodunu şu şekilde revize et:
-    private void CheckWinCondition()
+    internal void CheckWinCondition()
     {
         var allBalls = GetTree().GetNodesInGroup("balls");
         int radiantBalls = 0;
