@@ -436,6 +436,7 @@ public partial class Server : Node
                         if (ball is PoolBall floatingBall && floatingBall.BallAbility is DefenseAbility { FloatOnWater: true })
                         {
                             GD.Print($"[WATER] {ball.Name} floats over the water effect.");
+                            BroadcastAbilityVfx(floatingBall, string.Empty, "float_water");
                             break;
                         }
                         ball.LinearDamp = 3.0f;
@@ -600,6 +601,10 @@ public partial class Server : Node
                 else if (spawnedPoolBall.BallAbility is PhysicsAbility spawnPhy && spawnPhy.SpeedMultiplier > 1f && force != Vector2.Zero)
                 {
                     clientNode.Rpc("PlayAbilityVfx", ball.Name, string.Empty, textureIndex, "wind_slash", pos, 0f, vfxSeed);
+                }
+                else if (spawnedPoolBall.BallAbility is PhysicsAbility heavyPhy && (heavyPhy.WeightMultiplier > 1f || heavyPhy.GravityMultiplier > 1f))
+                {
+                    clientNode.Rpc("PlayAbilityVfx", ball.Name, string.Empty, textureIndex, "heavy_spawn", pos, 0f, vfxSeed);
                 }
             }
             GD.Print($"[BALL-SPAWN] Match={match.matchId} Server=godot_headless-{match.matchId} Ball={ball.Name} Team={teamId} Template={textureIndex} Position=({pos.X:F2},{pos.Y:F2}) UDP={match.serverPort}");
@@ -827,6 +832,14 @@ public partial class Server : Node
         {
             ballB.LinearVelocity *= 0.5f;
             ballB.AngularVelocity *= 0.5f;
+            BroadcastAbilityVfx(cottonBall, ballA.Name, "soft_impact");
+        }
+
+        if (ballB is PoolBall anchoredBall &&
+            ((anchoredBall.BallAbility is DefenseAbility { Sturdy: true }) ||
+             (anchoredBall.BallAbility is PhysicsAbility anchoredPhy && anchoredPhy.PushResist > 0f)))
+        {
+            BroadcastAbilityVfx(anchoredBall, ballA.Name, "knockback_resist");
         }
 
         // 3. Hasar Uygulama
@@ -836,6 +849,7 @@ public partial class Server : Node
         {
             float stored = ballB.HasMeta("stored_impact") ? (float)ballB.GetMeta("stored_impact") : 0f;
             ballB.SetMeta("stored_impact", stored + ballA.LinearVelocity.Length());
+            BroadcastAbilityVfx(impactReceiver, ballA.Name, "store_impact");
         }
 
         // Invulnerable kontrolü (Tek seferlik koruma - ilk darbeyi emer)
@@ -851,6 +865,8 @@ public partial class Server : Node
         if (ballB is PoolBall defensiveBall && defensiveBall.BallAbility is DefenseAbility defensiveAbility)
         {
             int adjusted = defensiveAbility.ModifyIncomingDamage(damageValue);
+            if (adjusted < damageValue)
+                BroadcastAbilityVfx(defensiveBall, ballA.Name, "defense_block");
             if (adjusted == 0)
             {
                 GD.Print($"[DEFENSE] {ballB.Name} blocked or thresholded the hit.");
@@ -925,6 +941,7 @@ public partial class Server : Node
             AbilityLogger.Log(reflector, "ReflectAbility", "APPLIED",
                 $"Target: {ballA.Name}, Damage: {reflectedDamage}, Target HP: {attackerHealth - reflectedDamage}");
             GD.Print($"[REFLECT] {ballB.Name} reflected {reflectedDamage} damage back to {ballA.Name}.");
+            BroadcastAbilityVfx(reflector, ballA.Name, "reflect");
 
             var clientNodeReflect = GetParent().GetNodeOrNull<Node>("Client");
             if (clientNodeReflect != null)
@@ -936,6 +953,7 @@ public partial class Server : Node
                     ballA.QueueFree();
                     clientNodeReflect.Rpc("RemoveBall", ballA.Name);
                     clientNodeReflect.Rpc("PlayBallExplosion", ballA.Name);
+                    CallDeferred(nameof(CheckWinCondition));
                 }
             }
         }
@@ -1260,6 +1278,24 @@ private bool AnyBallMoving()
     }
 
     // Server.cs içindeki CheckWinCondition metodunu şu şekilde revize et:
+    private void BroadcastAbilityVfx(PoolBall source, string targetName, string effectKey, float radius = 0f)
+    {
+        var clientNode = GetParent().GetNodeOrNull<Node>("Client");
+        if (clientNode == null)
+            return;
+
+        int templateId = source.HasMeta("texture_idx") ? (int)source.GetMeta("texture_idx") : 0;
+        clientNode.Rpc(
+            "PlayAbilityVfx",
+            source.Name,
+            targetName,
+            templateId,
+            effectKey,
+            source.GlobalPosition,
+            radius,
+            unchecked((int)GD.Randi()));
+    }
+
     internal void CheckWinCondition()
     {
         var allBalls = GetTree().GetNodesInGroup("balls");
